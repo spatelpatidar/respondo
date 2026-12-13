@@ -265,29 +265,77 @@ config.camelize_keys = true
 }
 ```
 
-### Bring your own serializer
+### Serializer responses (jsonapi-serializer / fast_jsonapi)
 
-Respondo is a response wrapper, not a serializer. Use whatever serializer your team already uses and
-hand Respondo the result. `jsonapi-serializer` / `fast_jsonapi`, Blueprinter, ActiveModelSerializers and
-plain hashes all work, and nothing in the output is changed:
+Respondo is a response wrapper, not a serializer. Build the resource with
+[`jsonapi-serializer`](https://github.com/jsonapi-serializer/jsonapi-serializer) (or `fast_jsonapi`)
+and hand Respondo its `serializable_hash`. Respondo unwraps the JSON:API document, so `data` is the
+resource object itself (no `data.data`), with `type` and `relationships` kept:
 
 ```ruby
-# jsonapi-serializer / fast_jsonapi
-render_ok(data: BxBlockBulkUploading::ListingSerializer.new(@listing).serializable_hash)
-render_ok(data: BxBlockBulkUploading::ListingSerializer.new(@listings).serializable_hash)
-
-# Blueprinter
-render_ok(data: ListingBlueprint.render_as_hash(@listing))
-
-# plain hash
-render_ok(data: @listing.as_json(only: %i[id title]))
+render_ok(message: "Movie fetched", data: MovieSerializer.new(@movie).serializable_hash)
+render_ok(message: "Movies fetched", data: MovieSerializer.new(@movies).serializable_hash, pagination: pagination)
 ```
 
-Note that `serializable_hash` already returns `{ data: ... }`, so the response contains `data.data`.
-That is your serializer's own envelope, kept as-is.
+```json
+{
+  "success": true,
+  "message": "Movie fetched",
+  "data": {
+    "id": "3",
+    "type": "movie",
+    "attributes": { "name": "test movie", "year": null },
+    "relationships": {
+      "actors": { "data": [{ "id": "1", "type": "actor" }, { "id": "2", "type": "actor" }] },
+      "owner":  { "data": { "id": "3", "type": "user" } }
+    }
+  },
+  "meta": { "timestamp": "2024-06-15T10:30:00Z" }
+}
+```
 
-Passing the serializer instance itself (`ListingSerializer.new(@listing)`) also works: Respondo calls its
-`#serializable_hash`.
+- The envelope (`success`, `message`, `meta`) is the same for every response; only `data` is the resource.
+- A collection gives `data` as an Array of resource objects.
+- The document's `links`, `included` and own `meta` move into the response `meta`.
+- Ids and types are strings, as JSON:API requires.
+- Passing the serializer instance itself (`MovieSerializer.new(@movie)`) also works: Respondo calls its
+  `#serializable_hash`.
+- Anything that is not a JSON:API document (plain hashes, arrays, strings, other serializers' output)
+  is passed through unchanged. A document nested in a bigger hash
+  (`{ token: "...", user: UserSerializer.new(@user).serializable_hash }`) is unwrapped in place.
+- There is nothing to configure: this always applies.
+
+### Raw models (no serializer)
+
+An ActiveRecord model or relation passed as `data:` without a serializer is rendered in the same shape.
+`type` comes from the model name (`Movie` -> `"movie"`, `Admin::User` -> `"admin_user"`) and `id` is a
+string:
+
+```ruby
+render_ok(message: "Movie fetched", data: @movie)
+```
+
+```json
+"data": {
+  "id": "3",
+  "type": "movie",
+  "attributes": { "name": "test movie", "year": null },
+  "relationships": { "owner": { "data": { "id": "3", "type": "user" } } }
+}
+```
+
+- Attributes come from `as_json` (the primary key and `belongs_to` foreign keys are not repeated).
+- `belongs_to` relationships come from the foreign key, so they run no query. `has_many` / `has_one`
+  relationships appear only when already loaded (`Movie.includes(:actors)`), so there is no N+1.
+- Every column is exposed. Prefer a serializer in production, and use
+  `config.strict_serialization = true` to make a raw model raise instead.
+
+Blueprinter, ActiveModelSerializers and plain hashes also work and are passed through as they are:
+
+```ruby
+render_ok(data: ListingBlueprint.render_as_hash(@listing))
+render_ok(data: @listing.as_json(only: %i[id title]))
+```
 
 ### Custom serializer (optional, app-wide)
 
