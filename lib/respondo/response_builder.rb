@@ -41,8 +41,8 @@ module Respondo
 
     # @return [Hash] the complete response payload
     def build
-      # Serialize first: with config.serializer_type = :fast_jsonapi (etc.) the JSON:API document
-      # is flattened here, and its links/included are handed to build_meta below.
+      # Serialize first: a JSON:API document (jsonapi-serializer / fast_jsonapi) is unwrapped here
+      # so `data` is the resource object, and its links/included are handed to build_meta below.
       data, @lifted_meta = SerializerAdapters.apply(serialize_data)
 
       # We initialize the hash in the exact order we want keys to appear
@@ -91,7 +91,7 @@ module Respondo
       # 3. Global defaults (lowest priority of the caller-controlled sources)
       meta.merge!(normalize_meta(Respondo.config.default_meta))
 
-      # 3b. links / included / document meta lifted out of a flattened JSON:API document
+      # 3b. links / included / document meta lifted out of an unwrapped JSON:API document
       meta.merge!(normalize_meta(@lifted_meta))
 
       # 4. Caller-supplied meta (overrides defaults, but not authoritative fields)

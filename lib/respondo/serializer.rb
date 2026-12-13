@@ -174,6 +174,10 @@ module Respondo
     end
 
     def serialize_record(record)
+      # A real ActiveRecord model becomes a JSON:API resource ({ id, type, attributes, ... }),
+      # the same shape as jsonapi-serializer output.
+      return JsonapiResource.call(record) if JsonapiResource.supported?(record)
+
       if record.respond_to?(:as_json)
         record.as_json
       elsif record.respond_to?(:to_h)
