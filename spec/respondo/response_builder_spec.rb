@@ -114,7 +114,8 @@ RSpec.describe Respondo::ResponseBuilder do
       Respondo.configure { |c| c.serializer = ->(_obj) { { custom: true } } }
       hash = { data: { id: "1", type: :listing, attributes: { title: "Flat" } } }
       result = build(success: true, data: hash)
-      expect(result[:data]).to eq(hash)
+      # the JSON:API document is unwrapped to its resource object
+      expect(result[:data]).to eq(id: "1", type: "listing", attributes: { title: "Flat" })
     end
   end
 

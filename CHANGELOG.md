@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.3.1]
+
+### Changed (breaking)
+- **`data` is always the JSON:API resource.** A document from jsonapi-serializer / fast_jsonapi
+  (`Serializer.new(record).serializable_hash`) is now always unwrapped: `data` is
+  `{ id, type, attributes, relationships }` (or an Array of them) instead of `data.data`, with
+  `type` and `relationships` kept. Ids and types are strings. The document's `links`, `included` and
+  `meta` move into the response `meta`; the envelope (`success`, `message`, `meta`) is unchanged.
+  Hashes, arrays and other serializers' output that are not JSON:API documents pass through as before,
+  and a plain hash that merely has `id` / `type` keys is never touched.
+  Upgrade note: clients reading `data.data.attributes` must read `data.attributes`.
+- **Raw ActiveRecord models and relations** passed without a serializer are rendered as the same
+  resource shape (`Respondo::JsonapiResource`): string `id`, `type` from the model name, `attributes`
+  from `as_json`, `belongs_to` relationships from the foreign key, and `has_many` / `has_one`
+  relationships only when already loaded (no N+1). `strict_serialization` still applies.
+
+### Removed (breaking)
+- `config.serializer_type`, `config.jsonapi_include_type` and the flattening of JSON:API documents
+  (`data = { id, **attributes }`) introduced in 2.3.0. There is a single behaviour, so nothing to set.
+  Delete `config.serializer_type = ...` from `config/initializers/respondo.rb`; it now raises
+  `NoMethodError`.
+- The `--serializer-type` option and the serializer question of `rails generate respondo:install`
+  (the generator no longer writes `config.serializer_type`).
+
 ## [2.3.0] — Bring your own serializer
 
 ### Added
